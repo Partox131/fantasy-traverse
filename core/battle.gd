@@ -13,6 +13,13 @@ signal ability_resolved(member_index: int, ability_id: StringName)
 signal defense_whiffed()
 signal ended(state: State)
 signal empowered(multiplier: float)
+signal enemy_damaged(amount: int)
+signal party_damaged(member_index: int, amount: int)
+## The attack landed although a defence was ready: the wrong one for this attack.
+signal defense_ignored(kind: Defense)
+signal attack_feinted(attack_id: StringName)
+signal attack_interrupted(attack_id: StringName)
+signal phase_changed(phase_name: String)
 
 var party: Array[PartyMember] = []
 var enemy: Combatant
@@ -24,16 +31,30 @@ var empower_remaining: float = 0.0
 
 var _secured: bool = false         # the coming attack has been dodged or parried
 var _secured_by: Defense = Defense.DODGE
+var _windup_damage: int = 0        # dealt to the enemy since the current attack began
 
 
-static func from_tuning() -> Battle:
+## A fresh party against Tuning.ENEMIES[enemy_index].
+static func from_tuning(enemy_index: int = 0) -> Battle:
 	var b := Battle.new()
 	for d: Dictionary in Tuning.PARTY:
 		b.party.append(PartyMember.from_dict(d))
-	b.enemy = Combatant.new(Tuning.ENEMY.name, Tuning.ENEMY.max_hp)
-	b.brain = EnemyBrain.new(Tuning.ENEMY.pattern, b.party.size())
+	var e: Dictionary = Tuning.ENEMIES[enemy_index]
+	b.enemy = Combatant.new(e.name, e.max_hp)
+	b.brain = EnemyBrain.new(e.pattern, b.party.size(), e.get("phases", []))
 	b.brain.telegraphed.connect(b._on_telegraphed)
+	b.brain.feinted.connect(func(id: StringName) -> void: b.attack_feinted.emit(id))
+	b.brain.interrupted.connect(func(id: StringName) -> void: b.attack_interrupted.emit(id))
+	b.brain.phase_changed.connect(func(n: String) -> void: b.phase_changed.emit(n))
 	return b
+
+
+## Damage still needed to interrupt the attack winding up; -1 if it can't be.
+func interrupt_remaining() -> int:
+	var a := brain.current_attack()
+	if not a.has("interrupt"):
+		return -1
+	return maxi(int(a.interrupt) - _windup_damage, 0)
 
 
 func command(member_index: int, ability_index: int) -> bool:
@@ -94,7 +115,7 @@ func tick(delta: float) -> void:
 func _resolve_ability(member_index: int, ability: Ability) -> void:
 	match ability.kind:
 		Ability.Kind.DAMAGE:
-			enemy.take_damage(roundi(ability.amount * empower_multiplier))
+			_damage_enemy(roundi(ability.amount * empower_multiplier))
 			_clear_empower()
 		Ability.Kind.HEAL:
 			var target := _most_hurt_ally()
@@ -118,18 +139,33 @@ func _most_hurt_ally() -> int:
 	return best
 
 
+func _damage_enemy(amount: int) -> void:
+	enemy.take_damage(amount)
+	_windup_damage += amount
+	enemy_damaged.emit(amount)
+	brain.update_health(float(enemy.hp) / float(enemy.max_hp))
+	if enemy.is_alive() and interrupt_remaining() == 0:
+		brain.interrupt()
+
+
 func _resolve_hit(hit: Dictionary) -> void:
 	var outcome := Outcome.HIT
 	if _secured:
 		outcome = Outcome.PARRIED if _secured_by == Defense.PARRY else Outcome.DODGED
+		var allowed: String = hit.get("defense", "")
+		if (allowed == "DODGE_ONLY" and _secured_by != Defense.DODGE) \
+				or (allowed == "PARRY_ONLY" and _secured_by != Defense.PARRY):
+			outcome = Outcome.HIT
+			defense_ignored.emit(_secured_by)
 	match outcome:
 		Outcome.HIT:
 			for i: int in hit.targets:
 				party[i].take_damage(hit.damage)
+				party_damaged.emit(i, hit.damage)
 		Outcome.DODGED:
 			_empower(Tuning.DODGE_EMPOWER)
 		Outcome.PARRIED:
-			enemy.take_damage(Tuning.PARRY_COUNTER_DAMAGE)
+			_damage_enemy(Tuning.PARRY_COUNTER_DAMAGE)
 			for i: int in hit.targets:
 				party[i].heal(Tuning.PARRY_HEAL)
 			_empower(Tuning.PARRY_EMPOWER)
@@ -151,6 +187,7 @@ func _clear_empower() -> void:
 
 func _on_telegraphed(attack_id: StringName, targets: Array, time_to_impact: float) -> void:
 	_secured = false
+	_windup_damage = 0
 	attack_telegraphed.emit(attack_id, targets, time_to_impact)
 
 

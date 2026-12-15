@@ -2,7 +2,7 @@ extends GutTest
 ## Placeholder art: every sheet loads and the fight drives the right animations.
 
 const PARTY_ANIMS: Array[StringName] = [&"idle", &"attack_1", &"attack_2", &"attack_3", &"hurt", &"block", &"dodge", &"death"]
-const BOSS_ANIMS: Array[StringName] = [&"idle", &"appear", &"attack_1", &"attack_2", &"attack_3", &"hit", &"death"]
+const BOSS_ANIMS: Array[StringName] = [&"idle", &"appear", &"attack_1", &"attack_2", &"attack_3", &"shout", &"hit", &"death"]
 
 var scene: BattleScene
 
@@ -58,11 +58,25 @@ func test_casting_swings_the_matching_attack() -> void:
 	assert_eq(scene._party_sprites[1].animation, &"idle")
 
 
+func test_every_attack_family_has_a_boss_animation() -> void:
+	for e: Dictionary in Tuning.ENEMIES:
+		var patterns: Array = [e.pattern]
+		for ph: Dictionary in e.get("phases", []):
+			patterns.append(ph.pattern)
+		for pattern: Array in patterns:
+			for a: Dictionary in pattern:
+				assert_true(BattleScene.ATTACK_ANIMS.has(a.family), "%s %s" % [e.name, a.family])
+				assert_true(BOSS_ANIMS.has(BattleScene.ATTACK_ANIMS.get(a.family, &"")), str(a.family))
+
+
 func test_boss_winds_up_with_the_attack_it_telegraphs() -> void:
-	scene._on_attack_telegraphed(&"slam", [0, 1], 1.6)
-	assert_eq(scene._boss.animation, &"attack_3")
-	scene._on_attack_telegraphed(&"flurry_2", [0], 0.4)
-	assert_eq(scene._boss.animation, &"attack_2")
+	var seen: Array = []
+	scene.battle.attack_telegraphed.connect(func(_id: StringName, _t: Array, _tti: float) -> void:
+		var family: StringName = scene.battle.brain.current_attack().family
+		seen.append(family)
+		assert_eq(scene._boss.animation, BattleScene.ATTACK_ANIMS[family], str(family)))
+	for i in 200: scene.battle.tick(0.05)
+	assert_true(seen.has(&"swipe") and seen.has(&"flurry") and seen.has(&"slam"), str(seen))
 
 
 func test_a_landed_hit_plays_hurt_on_its_target() -> void:

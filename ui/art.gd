@@ -8,7 +8,7 @@ extends RefCounted
 ## Animation names every character provides:
 ##   idle, death, attack_1, attack_2, attack_3
 ## Party members also: hurt, block, dodge
-## The boss also: appear, hit
+## The boss also: appear, hit, shout
 
 const KNIGHT_DIR := "res://assets/placeholder/knight/"
 const BOSS_DIR := "res://assets/placeholder/boss/"
@@ -48,6 +48,7 @@ const CHARACTERS: Dictionary = {
 			&"attack_1": {"strips": [["attack_01.png", 4, 24]], "loop": false},
 			&"attack_2": {"strips": [["attack_02.png", 4, 24]], "loop": false},
 			&"attack_3": {"strips": [["attack_03.png", 6, 30]], "loop": false},
+			&"shout": {"strips": [["shout.png", 5, 30]], "loop": false},
 			&"hit": {"strips": [["hit.png", 4, 16]], "loop": false},
 			&"death": {"strips": [["death.png", 5, 30]], "loop": false},
 		},
