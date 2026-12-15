@@ -1,6 +1,6 @@
 class_name BattleScene
 extends Control
-## The one-fight prototype: placeholder shapes, HUD and input mapping.
+## The one-fight prototype: placeholder sprites, HUD and input mapping.
 ## All gameplay rules live in core/; this only draws and forwards input.
 
 const MEMBER_ACTIONS: Array = [
@@ -71,6 +71,20 @@ const WINDUP_POS := Vector2(800, 130)
 const WINDUP_SIZE := Vector2(360, 28)
 const ABILITY_SIZE := Vector2(112, 90)
 
+## Character art comes from Art; these only say who is drawn where.
+const PARTY_ART: Array[StringName] = [&"knight", &"knight"]
+const PARTY_TINT: Array[Color] = [Color.WHITE, Color(0.6, 0.75, 1.0)]
+const PARTY_SPRITE_POS: Array[Vector2] = [Vector2(600, 215), Vector2(600, 495)]
+const ENEMY_SPRITE_POS := Vector2(985, 345)
+const SHAPE_ALPHA := 0.6
+## Which boss animation winds up each attack family.
+const ATTACK_ANIMS: Dictionary = {
+	&"swipe": &"attack_1", &"spear": &"attack_1",
+	&"flurry": &"attack_2", &"lunge": &"attack_2",
+	&"slam": &"attack_3", &"crush": &"attack_3",
+	&"curse": &"shout",
+}
+
 var battle: Battle
 ## Which entry of Tuning.ENEMIES is being fought.
 var fight_index: int = 0
@@ -100,6 +114,8 @@ var _ability_labels: Array = []    # per member: Array of Label
 var _hold_labels: Array[Label] = []
 var _hint_label: Label
 var _pause_menu: PauseMenu
+var _party_sprites: Array[AnimatedSprite2D] = []
+var _boss: AnimatedSprite2D
 ## Which device the player last used: drives every on-screen button prompt.
 var device: String = Controls.KB
 var _fight_label: Label
@@ -152,18 +168,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(PAD_ACTIONS[a]):
 			var m := _held_member()
 			if m >= 0:
-				battle.command(m, a)
+				_command(m, a)
 			handled = true
 	for m in MEMBER_ACTIONS.size():
 		for a in MEMBER_ACTIONS[m].size():
 			if event.is_action_pressed(MEMBER_ACTIONS[m][a]):
-				battle.command(m, a)
+				_command(m, a)
 				handled = true
 	if event.is_action_pressed(&"dodge"):
-		battle.defend(Battle.Defense.DODGE)
+		_defend(Battle.Defense.DODGE)
 		handled = true
 	if event.is_action_pressed(&"parry"):
-		battle.defend(Battle.Defense.PARRY)
+		_defend(Battle.Defense.PARRY)
 		handled = true
 	if event.is_action_pressed(&"restart"):
 		if battle.state == Battle.State.WON:
@@ -173,6 +189,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		handled = true
 	if handled and is_inside_tree():
 		get_viewport().set_input_as_handled()
+
+
+func _command(member: int, ability: int) -> void:
+	if battle.command(member, ability):
+		# the swing is stretched over the cast, so the blow lands as the ability resolves
+		var anim := StringName("attack_%d" % (ability + 1))
+		var cast := battle.party[member].abilities[ability].cast_time
+		_play(_party_sprites[member], anim, Art.duration(PARTY_ART[member], anim) / maxf(cast, Tuning.EPS))
+
+
+func _defend(kind: Battle.Defense) -> void:
+	if battle.defend(kind):
+		var anim := &"dodge" if kind == Battle.Defense.DODGE else &"block"
+		for i: int in battle.brain.current_targets():
+			if battle.party[i].is_alive():
+				_play(_party_sprites[i], anim)
 
 
 ## The member whose shoulder button is held, or -1. Blade wins if both are.
@@ -194,12 +226,17 @@ func _new_battle() -> void:
 	battle.defense_ignored.connect(func(kind: Battle.Defense) -> void:
 		_flash("CAN'T PARRY THIS" if kind == Battle.Defense.PARRY else "CAN'T DODGE THIS", WINDUP_FILL))
 	battle.attack_feinted.connect(func(_id: StringName) -> void: _flash("FEINT", ATTACK_COLORS[&"lunge"]))
-	battle.attack_interrupted.connect(func(_id: StringName) -> void: _flash("INTERRUPTED", STAGGER_COLOR))
+	battle.attack_interrupted.connect(func(_id: StringName) -> void:
+		_play(_boss, &"hit")   # the swing is broken off
+		_flash("INTERRUPTED", STAGGER_COLOR))
 	battle.phase_changed.connect(func(n: String) -> void: _flash(n.to_upper() if n != "" else "PHASE 2", PHASE_COLOR))
 	var e: Dictionary = Tuning.ENEMIES[fight_index]
 	_fight_label.text = "Fight %d of %d:  %s" % [fight_index + 1, Tuning.ENEMIES.size(), e.name]
 	_intro_label.text = e.get("intro", "")
 	_banner.visible = false
+	for s in _party_sprites:
+		s.play(&"idle")
+	_play(_boss, &"appear")
 	_flash_left = 0.0
 	_flash_label.text = ""
 	_hitstop_left = 0.0
@@ -211,6 +248,8 @@ func _new_battle() -> void:
 
 
 func _on_enemy_damaged(amount: int) -> void:
+	if _boss.animation == &"idle" and battle.enemy.is_alive():
+		_play(_boss, &"hit")   # never cut into a wind-up: that is how attacks are read
 	_enemy_flash = 0.12
 	_spawn_number(amount, ENEMY_POS + Vector2(ENEMY_SIZE.x / 2.0 - 20, 80), Color(1, 0.95, 0.7))
 	if amount >= Tuning.HITSTOP_MIN_DAMAGE:
@@ -259,9 +298,16 @@ func _animate(delta: float) -> void:
 
 func _on_attack_telegraphed(_attack_id: StringName, _targets: Array, time_to_impact: float) -> void:
 	_windup_total = maxf(time_to_impact, Tuning.EPS)
+	# the boss's swing runs the whole wind-up and connects at impact
+	var anim: StringName = ATTACK_ANIMS.get(battle.brain.current_attack().get("family", &""), &"attack_1")
+	_play(_boss, anim, Art.duration(&"boss", anim) / _windup_total)
 
 
-func _on_attack_resolved(_attack_id: StringName, _targets: Array, outcome: Battle.Outcome) -> void:
+func _on_attack_resolved(_attack_id: StringName, targets: Array, outcome: Battle.Outcome) -> void:
+	if outcome == Battle.Outcome.HIT:
+		for i: int in targets:
+			if battle.party[i].is_alive():
+				_play(_party_sprites[i], &"hurt")
 	match outcome:
 		Battle.Outcome.DODGED: _flash("DODGED  x%d" % roundi(battle.empower_multiplier), DODGE_ZONE)
 		Battle.Outcome.PARRIED: _flash("PARRIED  x%d" % roundi(battle.empower_multiplier), PARRY_ZONE)
@@ -281,6 +327,16 @@ func _on_ended(state: Battle.State) -> void:
 	else:
 		_banner.text = "ALL FIGHTS CLEARED\nPress %s to start over" % key
 	_banner.visible = true
+
+
+## Plays a one-shot animation; idle resumes when it ends (see _on_sprite_done).
+func _play(s: AnimatedSprite2D, anim: StringName, speed: float = 1.0) -> void:
+	s.play(anim, speed)
+
+
+func _on_sprite_done(s: AnimatedSprite2D, alive: Callable) -> void:
+	if s.animation != &"death" and alive.call():
+		s.play(&"idle")
 
 
 func _flash(text: String, color: Color) -> void:
@@ -315,6 +371,13 @@ func _refresh(delta: float) -> void:
 	var held := _held_member() if device == Controls.PAD else -1
 	for i in _hold_labels.size():
 		_hold_labels[i].text = "SELECTED" if held == i else ""
+
+	for i in battle.party.size():
+		if not battle.party[i].is_alive() and _party_sprites[i].animation != &"death":
+			_party_sprites[i].play(&"death")
+	if not battle.enemy.is_alive():
+		if _boss.animation != &"death":
+			_boss.play(&"death")
 
 	_enemy_body.color = ENEMY_COLORS.get(battle.enemy.display_name, ENEMY_COLOR) if battle.enemy.is_alive() else DEAD_COLOR
 	_enemy_hp.max_value = battle.enemy.max_hp
@@ -431,6 +494,19 @@ func _build() -> void:
 		_hold_labels.append(hold)
 
 	_enemy_body = _rect(ENEMY_POS, ENEMY_SIZE, ENEMY_COLOR)
+
+	for i in members.size():
+		var s := Art.sprite(PARTY_ART[i])
+		s.position = PARTY_SPRITE_POS[i]
+		s.modulate = PARTY_TINT[i]
+		var m := i
+		s.animation_finished.connect(func() -> void: _on_sprite_done(s, func() -> bool: return battle.party[m].is_alive()))
+		add_child(s)
+		_party_sprites.append(s)
+	_boss = Art.sprite(&"boss")
+	_boss.position = ENEMY_SPRITE_POS
+	_boss.animation_finished.connect(func() -> void: _on_sprite_done(_boss, func() -> bool: return battle.enemy.is_alive()))
+	add_child(_boss)
 	_enemy_hp_label = _label(ENEMY_POS + Vector2(12, 8), "")
 	_enemy_hp = _bar(ENEMY_POS + Vector2(12, 40), Vector2(ENEMY_SIZE.x - 24, 18), HP_FILL)
 
@@ -464,6 +540,9 @@ func _build() -> void:
 	_fight_label.add_theme_font_size_override("font_size", 22)
 	_intro_label = _label(Vector2(60, 42), "")
 	_intro_label.add_theme_color_override("font_color", Color(0.65, 0.65, 0.7))
+	# see-through, so the boss's own wind-up shows beneath them
+	for shape: ColorRect in [_swipe_shape, _slam_shape] + _flurry_shapes + _glyphs.values():
+		shape.modulate.a = SHAPE_ALPHA
 
 	_empower_label = _label(Vector2(470, 70), "")
 	_empower_label.add_theme_color_override("font_color", EMPOWER_COLOR)

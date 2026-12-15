@@ -1,7 +1,7 @@
 # Fantasy Traverse
 
 Prototype for an untitled dark fantasy RPG with real-time command combat.
-This build is one fight: two party members against one enemy, placeholder shapes only.
+This build is one fight: two party members against one enemy, with free placeholder sprites (credits and licences in `assets/placeholder/CREDITS.md`; swap them in `ui/art.gd`).
 
 - Engine: Godot 4.7.2-stable (GDScript)
 - Tests: GUT 9.7.1, vendored in `addons/gut/`, run headless in GitHub Actions on every push
