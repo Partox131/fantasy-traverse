@@ -7,7 +7,8 @@ const MEMBER_ACTIONS: Array = [
 	[&"blade_1", &"blade_2", &"blade_3"],
 	[&"sage_1", &"sage_2", &"sage_3"],
 ]
-const MEMBER_KEYS: Array = [["Q", "W", "E"], ["A", "S", "D"]]
+const PAD_ACTIONS: Array[StringName] = [&"pad_1", &"pad_2", &"pad_3"]
+const HOLD_ACTIONS: Array[StringName] = [&"blade_hold", &"sage_hold"]
 
 const BG_COLOR := Color(0.08, 0.08, 0.10)
 const PARTY_COLORS: Array[Color] = [Color(0.55, 0.25, 0.25), Color(0.25, 0.35, 0.60)]
@@ -71,13 +72,25 @@ var _flurry_shapes: Array[ColorRect] = []
 var _slam_shape: ColorRect
 var _flash_label: Label
 var _banner: Label
+var _ability_labels: Array = []    # per member: Array of Label
+var _hold_labels: Array[Label] = []
+var _hint_label: Label
+var _pause_menu: PauseMenu
+## Which device the player last used: drives every on-screen button prompt.
+var device: String = Controls.KB
 var _flash_left: float = 0.0
 var _windup_total: float = 1.0
 
 
 func _ready() -> void:
+	Controls.setup()
 	_build()
+	_pause_menu = PauseMenu.new()
+	add_child(_pause_menu)
+	_pause_menu.restart_requested.connect(_new_battle)
+	_pause_menu.bindings_changed.connect(_refresh_prompts)
 	_new_battle()
+	_refresh_prompts()
 
 
 func _process(delta: float) -> void:
@@ -86,7 +99,21 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var used := Controls.device_of(event)
+	if used != "" and used != device:
+		device = used
+		_refresh_prompts()
 	var handled := false
+	if event.is_action_pressed(&"pause"):
+		_pause_menu.open()
+		handled = true
+	# Controller: hold a shoulder button to pick the member, then a face button.
+	for a in PAD_ACTIONS.size():
+		if event.is_action_pressed(PAD_ACTIONS[a]):
+			var m := _held_member()
+			if m >= 0:
+				battle.command(m, a)
+			handled = true
 	for m in MEMBER_ACTIONS.size():
 		for a in MEMBER_ACTIONS[m].size():
 			if event.is_action_pressed(MEMBER_ACTIONS[m][a]):
@@ -104,6 +131,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		handled = true
 	if handled and is_inside_tree():
 		get_viewport().set_input_as_handled()
+
+
+## The member whose shoulder button is held, or -1. Blade wins if both are.
+func _held_member() -> int:
+	for m in HOLD_ACTIONS.size():
+		if Input.is_action_pressed(HOLD_ACTIONS[m]):
+			return m
+	return -1
 
 
 func _new_battle() -> void:
@@ -134,7 +169,7 @@ func _on_defense_whiffed() -> void:
 
 
 func _on_ended(state: Battle.State) -> void:
-	_banner.text = ("VICTORY" if state == Battle.State.WON else "DEFEATED") + "\nPress R to restart"
+	_banner.text = ("VICTORY" if state == Battle.State.WON else "DEFEATED") + "\nPress %s to restart" % Controls.label(&"restart", device)
 	_banner.visible = true
 
 
@@ -166,6 +201,10 @@ func _refresh(delta: float) -> void:
 			cast.visible = m.casting_index == a
 			if cast.visible:
 				cast.value = 1.0 - m.cast_remaining / ab.cast_time
+
+	var held := _held_member() if device == Controls.PAD else -1
+	for i in _hold_labels.size():
+		_hold_labels[i].text = "SELECTED" if held == i else ""
 
 	_enemy_body.color = ENEMY_COLOR if battle.enemy.is_alive() else DEAD_COLOR
 	_enemy_hp.max_value = battle.enemy.max_hp
@@ -220,6 +259,19 @@ func _refresh(delta: float) -> void:
 		_flash_label.modulate.a = 0.0
 
 
+## Rewrites every button prompt for the device in use and the current bindings.
+func _refresh_prompts() -> void:
+	var members := Tuning.PARTY
+	for i in _ability_labels.size():
+		for a in _ability_labels[i].size():
+			var l: Label = _ability_labels[i][a]
+			l.text = "[%s]\n%s" % [Controls.ability_label(i, a, device), members[i].abilities[a].name]
+	_hint_label.text = "%s: dodge   %s: parry   %s: pause" % [
+		Controls.label(&"dodge", device), Controls.label(&"parry", device), Controls.label(&"pause", device)]
+	if battle and battle.state != Battle.State.RUNNING:
+		_on_ended(battle.state)
+
+
 ## swipe, flurry_1..3 and slam reduce to the three families.
 func _family(attack_id: StringName) -> StringName:
 	return StringName(String(attack_id).get_slice("_", 0))
@@ -249,11 +301,12 @@ func _build() -> void:
 		var boxes: Array = []
 		var fills: Array = []
 		var casts: Array = []
+		var labels: Array = []
 		for a in members[i].abilities.size():
 			var bpos := pos + Vector2(12 + a * (ABILITY_SIZE.x + 10), 80)
 			boxes.append(_rect(bpos, ABILITY_SIZE, ABILITY_BG))
 			fills.append(_rect(bpos, ABILITY_SIZE, COOLDOWN_COLOR))
-			_label(bpos + Vector2(8, 6), "[%s]\n%s" % [MEMBER_KEYS[i][a], members[i].abilities[a].name])
+			labels.append(_label(bpos + Vector2(8, 6), ""))
 			var cast := _bar(bpos + Vector2(6, ABILITY_SIZE.y - 18), Vector2(ABILITY_SIZE.x - 12, 12), CAST_FILL)
 			cast.max_value = 1.0
 			cast.step = 0.0
@@ -261,6 +314,10 @@ func _build() -> void:
 		_ability_boxes.append(boxes)
 		_cooldown_fills.append(fills)
 		_cast_bars.append(casts)
+		_ability_labels.append(labels)
+		var hold := _label(pos + Vector2(PARTY_SIZE.x - 120, 8), "")
+		hold.add_theme_color_override("font_color", TARGET_COLOR)
+		_hold_labels.append(hold)
 
 	_enemy_body = _rect(ENEMY_POS, ENEMY_SIZE, ENEMY_COLOR)
 	_enemy_hp_label = _label(ENEMY_POS + Vector2(12, 8), "")
@@ -292,7 +349,7 @@ func _build() -> void:
 	_banner = _label(Vector2(440, 560), "")
 	_banner.add_theme_font_size_override("font_size", 40)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label(Vector2(800, 660), "Space: dodge   J: parry   R: restart")
+	_hint_label = _label(Vector2(800, 660), "")
 
 
 func _rect(pos: Vector2, size_px: Vector2, color: Color) -> ColorRect:
