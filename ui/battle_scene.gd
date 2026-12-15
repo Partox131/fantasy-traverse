@@ -34,12 +34,34 @@ const ATTACK_COLORS: Dictionary = {
 	&"swipe": Color(0.95, 0.55, 0.15),
 	&"flurry": Color(0.7, 0.35, 0.9),
 	&"slam": Color(0.85, 0.15, 0.2),
+	&"spear": Color(0.3, 0.8, 0.95),
+	&"curse": Color(0.45, 0.9, 0.55),
+	&"lunge": Color(0.95, 0.85, 0.35),
+	&"crush": Color(0.95, 0.3, 0.6),
 }
 const ATTACK_NAMES: Dictionary = {
 	&"swipe": "SWIPE  (one target)",
 	&"flurry": "FLURRY  (3 fast hits, same target)",
 	&"slam": "SLAM  (everyone)",
+	&"spear": "SPEAR  (one target)",
+	&"curse": "CURSE  (everyone, slow)",
+	&"lunge": "LUNGE  (one target, fast)",
+	&"crush": "CRUSH  (one target, heavy)",
 }
+const DEFENSE_TAGS: Dictionary = {"DODGE_ONLY": "DODGE ONLY", "PARRY_ONLY": "PARRY ONLY"}
+const ENEMY_COLORS: Dictionary = {
+	"Warden": Color(0.35, 0.30, 0.20),
+	"Hexer": Color(0.22, 0.32, 0.28),
+	"Stalker": Color(0.38, 0.34, 0.18),
+	"Gatekeeper": Color(0.32, 0.16, 0.20),
+}
+const STAGGER_COLOR := Color(1.0, 0.8, 0.3)
+const PHASE_COLOR := Color(0.95, 0.3, 0.3)
+const HIT_FLASH := Color(1, 1, 1)
+const SHAKE_PER_DAMAGE := 0.35
+const SHAKE_DECAY := 0.25         # seconds for a shake to settle
+const NUMBER_RISE := 60.0         # damage numbers float up this far
+const NUMBER_TIME := 0.9
 
 const PARTY_POS: Array[Vector2] = [Vector2(60, 110), Vector2(60, 390)]
 const PARTY_SIZE := Vector2(380, 240)
@@ -50,6 +72,8 @@ const WINDUP_SIZE := Vector2(360, 28)
 const ABILITY_SIZE := Vector2(112, 90)
 
 var battle: Battle
+## Which entry of Tuning.ENEMIES is being fought.
+var fight_index: int = 0
 
 var _outlines: Array[ColorRect] = []
 var _bodies: Array[ColorRect] = []
@@ -78,6 +102,15 @@ var _hint_label: Label
 var _pause_menu: PauseMenu
 ## Which device the player last used: drives every on-screen button prompt.
 var device: String = Controls.KB
+var _fight_label: Label
+var _intro_label: Label
+var _tag_label: Label
+var _glyphs: Dictionary = {}       # family -> ColorRect for families without their own shapes
+var _hitstop_left: float = 0.0
+var _shake: float = 0.0
+var _enemy_flash: float = 0.0
+var _party_flash: Array[float] = [0.0, 0.0]
+var _numbers: Array = []           # [Label, seconds left]
 var _flash_left: float = 0.0
 var _windup_total: float = 1.0
 
@@ -88,14 +121,21 @@ func _ready() -> void:
 	_pause_menu = PauseMenu.new()
 	add_child(_pause_menu)
 	_pause_menu.restart_requested.connect(_new_battle)
+	_pause_menu.skip_requested.connect(func() -> void:
+		fight_index = (fight_index + 1) % Tuning.ENEMIES.size()
+		_new_battle())
 	_pause_menu.bindings_changed.connect(_refresh_prompts)
 	_new_battle()
 	_refresh_prompts()
 
 
 func _process(delta: float) -> void:
-	battle.tick(delta)
+	if _hitstop_left > 0.0:
+		_hitstop_left -= delta     # hit-stop: the fight holds still for a beat
+	else:
+		battle.tick(delta)
 	_refresh(delta)
+	_animate(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -126,6 +166,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		battle.defend(Battle.Defense.PARRY)
 		handled = true
 	if event.is_action_pressed(&"restart"):
+		if battle.state == Battle.State.WON:
+			fight_index = (fight_index + 1) % Tuning.ENEMIES.size()
 		if battle.state != Battle.State.RUNNING:
 			_new_battle()
 		handled = true
@@ -142,15 +184,77 @@ func _held_member() -> int:
 
 
 func _new_battle() -> void:
-	battle = Battle.from_tuning()
+	battle = Battle.from_tuning(fight_index)
 	battle.attack_telegraphed.connect(_on_attack_telegraphed)
 	battle.attack_resolved.connect(_on_attack_resolved)
 	battle.defense_whiffed.connect(_on_defense_whiffed)
 	battle.ended.connect(_on_ended)
+	battle.enemy_damaged.connect(_on_enemy_damaged)
+	battle.party_damaged.connect(_on_party_damaged)
+	battle.defense_ignored.connect(func(kind: Battle.Defense) -> void:
+		_flash("CAN'T PARRY THIS" if kind == Battle.Defense.PARRY else "CAN'T DODGE THIS", WINDUP_FILL))
+	battle.attack_feinted.connect(func(_id: StringName) -> void: _flash("FEINT", ATTACK_COLORS[&"lunge"]))
+	battle.attack_interrupted.connect(func(_id: StringName) -> void: _flash("INTERRUPTED", STAGGER_COLOR))
+	battle.phase_changed.connect(func(n: String) -> void: _flash(n.to_upper() if n != "" else "PHASE 2", PHASE_COLOR))
+	var e: Dictionary = Tuning.ENEMIES[fight_index]
+	_fight_label.text = "Fight %d of %d:  %s" % [fight_index + 1, Tuning.ENEMIES.size(), e.name]
+	_intro_label.text = e.get("intro", "")
 	_banner.visible = false
 	_flash_left = 0.0
 	_flash_label.text = ""
+	_hitstop_left = 0.0
+	_shake = 0.0
+	for n: Array in _numbers:
+		(n[0] as Label).queue_free()
+	_numbers.clear()
 	_refresh(0.0)
+
+
+func _on_enemy_damaged(amount: int) -> void:
+	_enemy_flash = 0.12
+	_spawn_number(amount, ENEMY_POS + Vector2(ENEMY_SIZE.x / 2.0 - 20, 80), Color(1, 0.95, 0.7))
+	if amount >= Tuning.HITSTOP_MIN_DAMAGE:
+		_hitstop_left = Tuning.HITSTOP_TIME
+
+
+func _on_party_damaged(member_index: int, amount: int) -> void:
+	_party_flash[member_index] = 0.15
+	_spawn_number(amount, PARTY_POS[member_index] + Vector2(PARTY_SIZE.x - 80, 60), Color(1, 0.4, 0.4))
+	_shake = maxf(_shake, amount * SHAKE_PER_DAMAGE)
+	if amount >= Tuning.HITSTOP_MIN_DAMAGE:
+		_hitstop_left = Tuning.HITSTOP_TIME
+
+
+func _spawn_number(amount: int, at: Vector2, color: Color) -> void:
+	# numbers spawned close together stack upward instead of overlapping
+	var stacked := _numbers.filter(func(n: Array) -> bool: return n[1] > NUMBER_TIME - 0.3).size()
+	var l := _label(at + Vector2(randf_range(-20, 20), -34 * stacked), str(amount))
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	_numbers.append([l, NUMBER_TIME])
+
+
+## Feel effects: shake, flashes and floating numbers. Never changes the fight.
+func _animate(delta: float) -> void:
+	_shake = maxf(_shake - delta * _shake / SHAKE_DECAY - delta, 0.0)
+	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
+	_enemy_flash = maxf(_enemy_flash - delta, 0.0)
+	if _enemy_flash > 0.0 and battle.enemy.is_alive():
+		_enemy_body.color = _enemy_body.color.lerp(HIT_FLASH, 0.45)
+	for i in _party_flash.size():
+		_party_flash[i] = maxf(_party_flash[i] - delta, 0.0)
+		if _party_flash[i] > 0.0 and battle.party[i].is_alive():
+			_bodies[i].color = _bodies[i].color.lerp(HIT_FLASH, 0.45)
+	for n: Array in _numbers.duplicate():
+		var l: Label = n[0]
+		n[1] -= delta
+		l.position.y -= NUMBER_RISE * delta / NUMBER_TIME
+		l.modulate.a = clampf(n[1] / NUMBER_TIME * 2.0, 0.0, 1.0)
+		if n[1] <= 0.0:
+			l.queue_free()
+			_numbers.erase(n)
 
 
 func _on_attack_telegraphed(_attack_id: StringName, _targets: Array, time_to_impact: float) -> void:
@@ -169,7 +273,13 @@ func _on_defense_whiffed() -> void:
 
 
 func _on_ended(state: Battle.State) -> void:
-	_banner.text = ("VICTORY" if state == Battle.State.WON else "DEFEATED") + "\nPress %s to restart" % Controls.label(&"restart", device)
+	var key := Controls.label(&"restart", device)
+	if state == Battle.State.LOST:
+		_banner.text = "DEFEATED\nPress %s to try again" % key
+	elif fight_index + 1 < Tuning.ENEMIES.size():
+		_banner.text = "VICTORY\nPress %s for the next fight" % key
+	else:
+		_banner.text = "ALL FIGHTS CLEARED\nPress %s to start over" % key
 	_banner.visible = true
 
 
@@ -206,7 +316,7 @@ func _refresh(delta: float) -> void:
 	for i in _hold_labels.size():
 		_hold_labels[i].text = "SELECTED" if held == i else ""
 
-	_enemy_body.color = ENEMY_COLOR if battle.enemy.is_alive() else DEAD_COLOR
+	_enemy_body.color = ENEMY_COLORS.get(battle.enemy.display_name, ENEMY_COLOR) if battle.enemy.is_alive() else DEAD_COLOR
 	_enemy_hp.max_value = battle.enemy.max_hp
 	_enemy_hp.value = battle.enemy.hp
 	_enemy_hp_label.text = "%s  %d / %d" % [battle.enemy.display_name, battle.enemy.hp, battle.enemy.max_hp]
@@ -215,7 +325,8 @@ func _refresh(delta: float) -> void:
 	var tti := brain.time_to_impact()
 	var running := battle.state == Battle.State.RUNNING
 	var winding := tti != INF and running
-	var family := _family(brain.current_attack_id())
+	var attack := brain.current_attack()
+	var family: StringName = attack.get("family", &"swipe")
 	var w := WINDUP_SIZE.x
 	_dodge_zone.visible = winding
 	_parry_zone.visible = winding
@@ -231,17 +342,29 @@ func _refresh(delta: float) -> void:
 		_parry_zone.size.x = pw
 		_attack_label.text = ATTACK_NAMES[family]
 		_attack_label.add_theme_color_override("font_color", ATTACK_COLORS[family])
+		var tags: Array[String] = []
+		if attack.has("defense"):
+			tags.append(DEFENSE_TAGS[attack.defense])
+		if attack.has("interrupt"):
+			tags.append("INTERRUPT: deal %d more" % battle.interrupt_remaining())
+		_tag_label.text = "   ".join(tags)
 	elif running:
 		# resting: the bar drains to show how long until the next attack
-		var lull := brain.in_lull()
-		_windup_fill.color = LULL_COLOR if lull else REST_COLOR
-		_windup_fill.size.x = w * clampf(brain.rest_remaining() / _rest_total(), 0.0, 1.0)
-		_attack_label.text = "LULL  plan your next moves" if lull else "recovering"
-		_attack_label.add_theme_color_override("font_color", LULL_COLOR if lull else REST_COLOR)
+		var kind := brain.rest_kind()
+		var rest_color: Color = {&"lull": LULL_COLOR, &"stagger": STAGGER_COLOR, &"phase": PHASE_COLOR}.get(kind, REST_COLOR)
+		_windup_fill.color = rest_color
+		_windup_fill.size.x = w * clampf(brain.rest_remaining() / maxf(brain.rest_total(), Tuning.EPS), 0.0, 1.0)
+		_attack_label.text = {&"lull": "LULL  plan your next moves", &"stagger": "STAGGERED  punish it",
+			&"phase": "IT CHANGES ITS STANCE"}.get(kind, "recovering")
+		_attack_label.add_theme_color_override("font_color", rest_color)
+		_tag_label.text = ""
 	else:
 		_attack_label.text = ""
-	_next_label.text = ("Next: " + ATTACK_NAMES[_family(brain.next_attack_id())]) if running else ""
+		_tag_label.text = ""
+	_next_label.text = ("Next: " + ATTACK_NAMES[brain.next_attack().family]) if running else ""
 
+	for f: StringName in _glyphs:
+		(_glyphs[f] as ColorRect).visible = winding and family == f
 	_swipe_shape.visible = winding and family == &"swipe"
 	_slam_shape.visible = winding and family == &"slam"
 	var hit_no := String(brain.current_attack_id()).get_slice("_", 1).to_int()
@@ -272,18 +395,6 @@ func _refresh_prompts() -> void:
 		_on_ended(battle.state)
 
 
-## swipe, flurry_1..3 and slam reduce to the three families.
-func _family(attack_id: StringName) -> StringName:
-	return StringName(String(attack_id).get_slice("_", 0))
-
-
-## Full rest time for the bar, read back from the pattern that just landed.
-func _rest_total() -> float:
-	var pattern: Array = Tuning.ENEMY.pattern
-	var next := pattern.map(func(a: Dictionary) -> StringName: return a.id).find(battle.brain.next_attack_id())
-	var last: Dictionary = pattern[(next - 1 + pattern.size()) % pattern.size()]
-	var total: float = last.rest_after + (Tuning.LOOP_LULL if next == 0 else 0.0)
-	return maxf(total, Tuning.EPS)
 
 
 func _build() -> void:
@@ -339,8 +450,22 @@ func _build() -> void:
 	for k in 3:
 		_flurry_shapes.append(_rect(centre + Vector2(-110 + k * 80, -30), Vector2(60, 60), ATTACK_COLORS[&"flurry"]))
 	_slam_shape = _rect(Vector2(ENEMY_POS.x + 20, centre.y + 40), Vector2(ENEMY_SIZE.x - 40, 40), ATTACK_COLORS[&"slam"])
+	# placeholder shapes for the other families, until real art arrives
+	_glyphs[&"spear"] = _rect(centre - Vector2(6, 110), Vector2(12, 220), ATTACK_COLORS[&"spear"])
+	_glyphs[&"curse"] = _rect(centre - Vector2(70, 70), Vector2(140, 140), ATTACK_COLORS[&"curse"])
+	_glyphs[&"curse"].pivot_offset = Vector2(70, 70)
+	_glyphs[&"curse"].rotation_degrees = 45.0
+	_glyphs[&"lunge"] = _rect(centre - Vector2(150, 10), Vector2(300, 20), ATTACK_COLORS[&"lunge"])
+	_glyphs[&"crush"] = _rect(centre - Vector2(90, 40), Vector2(180, 120), ATTACK_COLORS[&"crush"])
+	_tag_label = _label(WINDUP_POS + Vector2(0, -62), "")
+	_tag_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	_tag_label.add_theme_font_size_override("font_size", 20)
+	_fight_label = _label(Vector2(60, 8), "")
+	_fight_label.add_theme_font_size_override("font_size", 22)
+	_intro_label = _label(Vector2(60, 42), "")
+	_intro_label.add_theme_color_override("font_color", Color(0.65, 0.65, 0.7))
 
-	_empower_label = _label(Vector2(60, 70), "")
+	_empower_label = _label(Vector2(470, 70), "")
 	_empower_label.add_theme_color_override("font_color", EMPOWER_COLOR)
 	_empower_label.add_theme_font_size_override("font_size", 22)
 

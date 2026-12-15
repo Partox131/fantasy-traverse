@@ -4,6 +4,7 @@ extends Control
 ## Runs while the tree is paused. Works with mouse, keyboard or controller.
 
 signal restart_requested
+signal skip_requested
 signal bindings_changed
 
 const DIM := Color(0, 0, 0, 0.7)
@@ -71,6 +72,9 @@ func _build_main() -> void:
 	_button(_main, "Restart fight", func() -> void:
 		close()
 		restart_requested.emit())
+	_button(_main, "Skip to next fight", func() -> void:
+		close()
+		skip_requested.emit())
 	_button(_main, "Quit game", func() -> void: get_tree().quit())
 
 
