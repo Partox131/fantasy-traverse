@@ -16,3 +16,8 @@
 - Defence is pure loss-avoidance today. Rewarding a good dodge or parry with an offensive or healing bonus would link the two halves of the fight.
 - Attacks are only told apart by a text label and the bar length, which is likely why question 3 was "not sure".
 - Pacing needs lulls: windows where the enemy is clearly not attacking so the player can plan.
+
+## 2026-12-15 · Amir · second build (lull, readable attacks, empower)
+
+Felt much better and more rewarding: less confusing and overwhelming. Also somewhat
+easier, which is fine for now and something to tune later (values in `core/tuning.gd`).
