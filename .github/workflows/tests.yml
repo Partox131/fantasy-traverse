@@ -33,3 +33,70 @@ jobs:
 
       - name: Run GUT tests
         run: ./test.sh
+
+  windows-build:
+    needs: gut
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GODOT_VERSION: 4.7.2-stable
+      GODOT_ZIP: Godot_v4.7.2-stable_linux.x86_64.zip
+      GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+      TEMPLATES_TPZ: Godot_v4.7.2-stable_export_templates.tpz
+      TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+      TEMPLATES_DIR: ~/.local/share/godot/export_templates/4.7.2.stable
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: tools/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p tools/godot
+          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_ZIP}"
+          echo "${GODOT_SHA512}  /tmp/godot.zip" | sha512sum -c -
+          unzip -q /tmp/godot.zip -d tools/godot
+
+      - name: Cache Windows export template
+        id: cache-templates
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TEMPLATES_DIR }}
+          key: godot-templates-${{ env.GODOT_VERSION }}-windows
+
+      - name: Download Windows export template
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o /tmp/tpl.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${TEMPLATES_TPZ}"
+          echo "${TEMPLATES_SHA512}  /tmp/tpl.tpz" | sha512sum -c -
+          mkdir -p ${{ env.TEMPLATES_DIR }}
+          unzip -q -j /tmp/tpl.tpz templates/version.txt templates/windows_release_x86_64.exe -d ${{ env.TEMPLATES_DIR }}
+          rm /tmp/tpl.tpz
+
+      - name: Export Windows build
+        run: ./export.sh
+
+      - name: Upload build to the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: FantasyTraverse-windows
+          path: build/FantasyTraverse-windows.zip
+
+      - name: Publish the playtest download
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete playtest --yes --cleanup-tag || true
+          gh release create playtest build/FantasyTraverse-windows.zip \
+            --title "Playtest build (latest)" \
+            --notes "Latest build of main, commit ${GITHUB_SHA::7}. Download the zip, unzip it, double-click FantasyTraverse.exe." \
+            --prerelease --target "$GITHUB_SHA"
