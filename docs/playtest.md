@@ -1,37 +1,34 @@
 # Playtest: one-fight prototype
 
 Two party members, Blade and Sage, against one enemy, the Warden. Both sides act
-at once and the game never pauses. The question this build answers: does
+at once and never wait for each other (you can still pause). The question this build answers: does
 real-time command combat with dodging and parrying feel good?
 
 ## Launch (Windows)
 
-1. Get the code: on the repo page choose **Code > Download ZIP** and unzip it,
-   or `git clone https://github.com/Partox131/fantasy-traverse`.
-2. Get Godot **4.7.2-stable** (standard build, not .NET) from the official
-   release: https://github.com/godotengine/godot/releases/tag/4.7.2-stable,
-   file `Godot_v4.7.2-stable_win64.exe.zip`. Unzip it into `tools\godot\` inside
-   the project folder (that folder is ignored by git).
-3. From the project folder run:
-
-   ```bat
-   tools\godot\Godot_v4.7.2-stable_win64.exe --path .
-   ```
-
-   Or open Godot, import `project.godot`, and press F5.
+Download `FantasyTraverse-windows.zip` from the
+[playtest release](https://github.com/Partox131/fantasy-traverse/releases/tag/playtest),
+unzip it and double-click `FantasyTraverse.exe`. It is rebuilt every time a change
+lands on main. Windows may say the app is unrecognised because it isn't signed:
+click **More info**, then **Run anyway**.
 
 To run the tests yourself: `test.cmd` (Windows) or `./test.sh` (Linux/macOS).
 They also run on every push in GitHub Actions, so you never need to.
 
 ## Controls
 
-| Key | Effect |
-| --- | --- |
-| Q, W, E | Blade: Strike, Cleave, Execute |
-| A, S, D | Sage: Bolt, Mend, Storm |
-| Space | Dodge |
-| J | Parry |
-| R | Restart, after the fight ends |
+Keyboard or controller (Xbox layout shown; PlayStation works too). Every binding
+can be changed under **Pause > Controls**, and the on-screen prompts switch to
+whichever device you used last.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Blade: Strike, Cleave, Execute | Q, W, E | hold LB, then X, Y, B |
+| Sage: Bolt, Mend, Storm | A, S, D | hold RB, then X, Y, B |
+| Dodge | Space | LT |
+| Parry | J | RT |
+| Pause | Esc | Menu |
+| Restart, after the fight ends | R | View |
 
 ## Reading the screen
 
@@ -51,7 +48,7 @@ They also run on every push in GitHub Actions, so you never need to.
   ability; a parry triples it and heals each member it protected by 10. The boost
   lasts 5 seconds and shows in gold above Blade. Heals don't use it up.
 
-## Questions (second build adds 6 and 7)
+## Questions (second build adds 6 and 7, controls build adds 8)
 
 Play at least one win and one loss, then answer:
 
@@ -62,6 +59,7 @@ Play at least one win and one loss, then answer:
 5. Does it feel like its own game, or like Expedition 33 without turns?
 6. Does the lull after slam give you enough room to plan, or is it too long or too short?
 7. Did the dodge and parry boosts change how you play, for example saving Execute for after a parry?
+8. If you tried a controller: does hold-a-shoulder-then-press feel quick enough in the middle of a fight?
 
 Every number (HP, damage, timings, windows) is in `core/tuning.gd` if something
 feels off.
