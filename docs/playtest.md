@@ -42,8 +42,16 @@ They also run on every push in GitHub Actions, so you never need to.
   bar is the cast in progress.
 - A wrong-timed dodge or parry shows `MISSED TIMING` and locks defending for 0.5 s.
 - The Warden's loop: swipe, a three-hit flurry on one member, then slam on everyone.
+  Each has its own colour and shape on the Warden: an orange slash for swipe, three
+  purple squares for flurry (they fill in hit by hit), a red bar for slam. The line
+  under the bar shows which attack comes next.
+- Between attacks the bar drains grey while the Warden recovers. After slam comes a
+  3-second **lull** (green bar): the safe moment to start long casts like Execute or Storm.
+- **Defence feeds offence.** A successful dodge doubles the party's next damaging
+  ability; a parry triples it and heals each member it protected by 10. The boost
+  lasts 5 seconds and shows in gold above Blade. Heals don't use it up.
 
-## Questions
+## Questions (second build adds 6 and 7)
 
 Play at least one win and one loss, then answer:
 
@@ -52,6 +60,8 @@ Play at least one win and one loss, then answer:
 3. Can you tell which of the three enemy attacks is coming before it lands?
 4. Is there ever a moment with nothing to decide?
 5. Does it feel like its own game, or like Expedition 33 without turns?
+6. Does the lull after slam give you enough room to plan, or is it too long or too short?
+7. Did the dodge and parry boosts change how you play, for example saving Execute for after a parry?
 
 Every number (HP, damage, timings, windows) is in `core/tuning.gd` if something
 feels off.

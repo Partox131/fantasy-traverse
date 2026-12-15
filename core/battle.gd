@@ -12,12 +12,15 @@ signal attack_resolved(attack_id: StringName, targets: Array, outcome: Outcome)
 signal ability_resolved(member_index: int, ability_id: StringName)
 signal defense_whiffed()
 signal ended(state: State)
+signal empowered(multiplier: float)
 
 var party: Array[PartyMember] = []
 var enemy: Combatant
 var brain: EnemyBrain
 var state: State = State.RUNNING
 var defend_lockout: float = 0.0
+var empower_multiplier: float = 1.0   # applies to the next damaging ability
+var empower_remaining: float = 0.0
 
 var _secured: bool = false         # the coming attack has been dodged or parried
 var _secured_by: Defense = Defense.DODGE
@@ -66,6 +69,11 @@ func tick(delta: float) -> void:
 		if defend_lockout <= Tuning.EPS:
 			defend_lockout = 0.0
 
+	if empower_remaining > 0.0:
+		empower_remaining -= delta
+		if empower_remaining <= Tuning.EPS:
+			_clear_empower()
+
 	for i in party.size():
 		var finished := party[i].tick(delta)
 		if finished != null:
@@ -86,7 +94,8 @@ func tick(delta: float) -> void:
 func _resolve_ability(member_index: int, ability: Ability) -> void:
 	match ability.kind:
 		Ability.Kind.DAMAGE:
-			enemy.take_damage(ability.amount)
+			enemy.take_damage(roundi(ability.amount * empower_multiplier))
+			_clear_empower()
 		Ability.Kind.HEAL:
 			var target := _most_hurt_ally()
 			if target >= 0:
@@ -117,10 +126,27 @@ func _resolve_hit(hit: Dictionary) -> void:
 		Outcome.HIT:
 			for i: int in hit.targets:
 				party[i].take_damage(hit.damage)
+		Outcome.DODGED:
+			_empower(Tuning.DODGE_EMPOWER)
 		Outcome.PARRIED:
 			enemy.take_damage(Tuning.PARRY_COUNTER_DAMAGE)
+			for i: int in hit.targets:
+				party[i].heal(Tuning.PARRY_HEAL)
+			_empower(Tuning.PARRY_EMPOWER)
 	_secured = false
 	attack_resolved.emit(hit.id, hit.targets, outcome)
+
+
+## A new empower replaces a weaker one and refreshes the timer.
+func _empower(multiplier: float) -> void:
+	empower_multiplier = maxf(empower_multiplier, multiplier)
+	empower_remaining = Tuning.EMPOWER_DURATION
+	empowered.emit(empower_multiplier)
+
+
+func _clear_empower() -> void:
+	empower_multiplier = 1.0
+	empower_remaining = 0.0
 
 
 func _on_telegraphed(attack_id: StringName, targets: Array, time_to_impact: float) -> void:

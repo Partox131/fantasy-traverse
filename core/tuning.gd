@@ -8,6 +8,17 @@ const WHIFF_LOCKOUT: float = 0.5
 const MAX_TICK: float = 0.1
 const EPS: float = 0.0001
 
+## Extra rest after the last attack of the enemy's loop: breathing room to plan.
+const LOOP_LULL: float = 3.0
+
+## Defence feeds offence: a successful dodge or parry multiplies the party's
+## next damaging ability, if it lands within EMPOWER_DURATION seconds.
+## A parry also heals each member it protected.
+const DODGE_EMPOWER: float = 2.0
+const PARRY_EMPOWER: float = 3.0
+const PARRY_HEAL: int = 10
+const EMPOWER_DURATION: float = 5.0
+
 const PARTY: Array[Dictionary] = [
 	{
 		"name": "Blade",

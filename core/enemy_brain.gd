@@ -13,6 +13,7 @@ var _windup: float = 0.0
 var _rest: float = 0.0
 var _rotation: int = 0             # where the next SINGLE target search starts
 var _last_target: int = -1
+var _lull: bool = false            # resting after the last attack of the loop
 
 
 func _init(pattern: Array, party_size: int) -> void:
@@ -34,6 +35,9 @@ func tick(delta: float, alive: Array[bool]) -> Dictionary:
 		return {}
 	var hit := {"id": StringName(_current.id), "damage": int(_current.damage), "targets": _targets.duplicate()}
 	_rest = _current.rest_after
+	if _next_index == 0:              # the loop just finished
+		_rest += Tuning.LOOP_LULL
+		_lull = true
 	_current = {}
 	_targets = []
 	_windup = 0.0
@@ -48,6 +52,21 @@ func current_attack_id() -> StringName:
 	return &"" if _current.is_empty() else StringName(_current.id)
 
 
+## Seconds of rest left; 0 while an attack winds up.
+func rest_remaining() -> float:
+	return _rest if _current.is_empty() else 0.0
+
+
+## True while resting after the whole loop, the longest pause in the fight.
+func in_lull() -> bool:
+	return _lull and _current.is_empty()
+
+
+## The attack that starts after the current one (or next, while resting).
+func next_attack_id() -> StringName:
+	return StringName(_pattern[_next_index].id)
+
+
 ## Party indices, ascending.
 func current_targets() -> Array:
 	return _targets.duplicate()
@@ -55,6 +74,7 @@ func current_targets() -> Array:
 
 func _start_next(alive: Array[bool]) -> void:
 	_current = _pattern[_next_index]
+	_lull = false
 	_next_index = (_next_index + 1) % _pattern.size()
 	_windup = _current.telegraph
 	_targets = _pick_targets(_current.target, alive)
