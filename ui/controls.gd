@@ -4,29 +4,45 @@ class_name Controls
 ##
 ## On a controller the party is commanded with a chord: hold LB (Blade) or
 ## RB (Sage), then press X / Y / B for that member's ability 1 / 2 / 3.
+##
+## Each row belongs to a mode: the battle prototype, the action test room, or
+## both. The pause menu's controls page lists only its own mode's rows, so one
+## key can serve different actions in different modes.
 
 const KB := "kb"
 const PAD := "pad"
+const MODE_BATTLE := "battle"
+const MODE_ACTION := "action"
+const MODE_BOTH := "both"
 
 ## Rows of the controls screen, in order. A device whose default is null has no
 ## binding for that row (keyboard keys pick member and ability in one press;
 ## the controller uses the hold + face button chord instead).
 const ACTIONS: Array[Dictionary] = [
-	{"id": &"blade_1", "label": "Blade: Strike", "kb": KEY_Q, "pad": null},
-	{"id": &"blade_2", "label": "Blade: Cleave", "kb": KEY_W, "pad": null},
-	{"id": &"blade_3", "label": "Blade: Execute", "kb": KEY_E, "pad": null},
-	{"id": &"sage_1", "label": "Sage: Bolt", "kb": KEY_A, "pad": null},
-	{"id": &"sage_2", "label": "Sage: Mend", "kb": KEY_S, "pad": null},
-	{"id": &"sage_3", "label": "Sage: Storm", "kb": KEY_D, "pad": null},
-	{"id": &"blade_hold", "label": "Hold for Blade", "kb": null, "pad": "b:%d" % JOY_BUTTON_LEFT_SHOULDER},
-	{"id": &"sage_hold", "label": "Hold for Sage", "kb": null, "pad": "b:%d" % JOY_BUTTON_RIGHT_SHOULDER},
-	{"id": &"pad_1", "label": "Ability 1", "kb": null, "pad": "b:%d" % JOY_BUTTON_X},
-	{"id": &"pad_2", "label": "Ability 2", "kb": null, "pad": "b:%d" % JOY_BUTTON_Y},
-	{"id": &"pad_3", "label": "Ability 3", "kb": null, "pad": "b:%d" % JOY_BUTTON_B},
-	{"id": &"dodge", "label": "Dodge", "kb": KEY_SPACE, "pad": "a:%d:+" % JOY_AXIS_TRIGGER_LEFT},
-	{"id": &"parry", "label": "Parry", "kb": KEY_J, "pad": "a:%d:+" % JOY_AXIS_TRIGGER_RIGHT},
-	{"id": &"pause", "label": "Pause", "kb": KEY_ESCAPE, "pad": "b:%d" % JOY_BUTTON_START},
-	{"id": &"restart", "label": "Restart after a fight", "kb": KEY_R, "pad": "b:%d" % JOY_BUTTON_BACK},
+	{"id": &"blade_1", "label": "Blade: Strike", "kb": KEY_Q, "pad": null, "mode": MODE_BATTLE},
+	{"id": &"blade_2", "label": "Blade: Cleave", "kb": KEY_W, "pad": null, "mode": MODE_BATTLE},
+	{"id": &"blade_3", "label": "Blade: Execute", "kb": KEY_E, "pad": null, "mode": MODE_BATTLE},
+	{"id": &"sage_1", "label": "Sage: Bolt", "kb": KEY_A, "pad": null, "mode": MODE_BATTLE},
+	{"id": &"sage_2", "label": "Sage: Mend", "kb": KEY_S, "pad": null, "mode": MODE_BATTLE},
+	{"id": &"sage_3", "label": "Sage: Storm", "kb": KEY_D, "pad": null, "mode": MODE_BATTLE},
+	{"id": &"blade_hold", "label": "Hold for Blade", "kb": null, "pad": "b:%d" % JOY_BUTTON_LEFT_SHOULDER, "mode": MODE_BATTLE},
+	{"id": &"sage_hold", "label": "Hold for Sage", "kb": null, "pad": "b:%d" % JOY_BUTTON_RIGHT_SHOULDER, "mode": MODE_BATTLE},
+	{"id": &"pad_1", "label": "Ability 1", "kb": null, "pad": "b:%d" % JOY_BUTTON_X, "mode": MODE_BATTLE},
+	{"id": &"pad_2", "label": "Ability 2", "kb": null, "pad": "b:%d" % JOY_BUTTON_Y, "mode": MODE_BATTLE},
+	{"id": &"pad_3", "label": "Ability 3", "kb": null, "pad": "b:%d" % JOY_BUTTON_B, "mode": MODE_BATTLE},
+	{"id": &"dodge", "label": "Dodge", "kb": KEY_SPACE, "pad": "a:%d:+" % JOY_AXIS_TRIGGER_LEFT, "mode": MODE_BATTLE},
+	{"id": &"parry", "label": "Parry", "kb": KEY_J, "pad": "a:%d:+" % JOY_AXIS_TRIGGER_RIGHT, "mode": MODE_BATTLE},
+	{"id": &"act_left", "label": "Move left", "kb": KEY_A, "pad": "a:%d:-" % JOY_AXIS_LEFT_X, "mode": MODE_ACTION},
+	{"id": &"act_right", "label": "Move right", "kb": KEY_D, "pad": "a:%d:+" % JOY_AXIS_LEFT_X, "mode": MODE_ACTION},
+	{"id": &"act_up", "label": "Look / aim up", "kb": KEY_W, "pad": "a:%d:-" % JOY_AXIS_LEFT_Y, "mode": MODE_ACTION},
+	{"id": &"act_down", "label": "Aim down", "kb": KEY_S, "pad": "a:%d:+" % JOY_AXIS_LEFT_Y, "mode": MODE_ACTION},
+	{"id": &"act_jump", "label": "Jump", "kb": KEY_SPACE, "pad": "b:%d" % JOY_BUTTON_A, "mode": MODE_ACTION},
+	{"id": &"act_attack", "label": "Attack", "kb": KEY_J, "pad": "b:%d" % JOY_BUTTON_X, "mode": MODE_ACTION},
+	{"id": &"act_dash", "label": "Dash", "kb": KEY_K, "pad": "a:%d:+" % JOY_AXIS_TRIGGER_RIGHT, "mode": MODE_ACTION},
+	{"id": &"act_spell", "label": "Spell", "kb": KEY_L, "pad": "b:%d" % JOY_BUTTON_B, "mode": MODE_ACTION},
+	{"id": &"act_debug", "label": "Debug panel", "kb": KEY_TAB, "pad": "b:%d" % JOY_BUTTON_BACK, "mode": MODE_ACTION},
+	{"id": &"pause", "label": "Pause", "kb": KEY_ESCAPE, "pad": "b:%d" % JOY_BUTTON_START, "mode": MODE_BOTH},
+	{"id": &"restart", "label": "Restart after a fight", "kb": KEY_R, "pad": "b:%d" % JOY_BUTTON_BACK, "mode": MODE_BATTLE},
 ]
 
 const PAD_BUTTON_NAMES: Dictionary = {
@@ -62,6 +78,15 @@ static func setup() -> void:
 				if _bindings[a.id][device] != "" and cfg.has_section_key(device, String(a.id)):
 					_bindings[a.id][device] = cfg.get_value(device, String(a.id))
 	_apply_all()
+
+
+## The rows that belong to a mode (MODE_BATTLE or MODE_ACTION), in order.
+static func actions_for(mode: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for a: Dictionary in ACTIONS:
+		if a.mode == mode or a.mode == MODE_BOTH:
+			rows.append(a)
+	return rows
 
 
 ## Restores the defaults and forgets the saved rebinds.
