@@ -19,7 +19,7 @@ Keyboard or controller (Xbox layout shown). Rebind anything under **Pause > Cont
 | Action | Keyboard | Controller |
 | --- | --- | --- |
 | Move | A / D | Left stick |
-| Jump (hold for higher) | Space | A |
+| Jump (hold for higher; press again in the air to double jump) | Space | A |
 | Attack | J | X |
 | Up attack / down attack (in the air) | hold W / S + attack | stick up / down + X |
 | Dash | K | RT |
@@ -41,6 +41,8 @@ From left to right:
 
 - **Move:** run, jump higher by holding, a short grace period to jump after
   leaving a ledge, and a jump pressed just before landing still happens.
+- **Double jump:** press jump again in the air. Refilled on landing or by a pogo.
+  The debug panel can switch it off to compare.
 - **Dash:** a quick burst; one in the air, refilled on landing or by a pogo.
 - **Combo:** three swings in a row, the third heavier (more damage, bigger
   knockback, longer hit-stop). An attack pressed slightly early comes out as
@@ -56,7 +58,7 @@ From left to right:
 ## Debug panel (Tab / View)
 
 Spawn a husk or a dummy in front of you, kill all enemies, reset the room, fill
-mana, and toggle god mode, infinite mana, slow motion and hitboxes (green: you,
+mana, and toggle double jump, god mode, infinite mana, slow motion and hitboxes (green: you,
 red: your attack, yellow: what can be hit). Every number lives in
 `action/action_tuning.gd`.
 
