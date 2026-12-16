@@ -5,6 +5,10 @@ extends Node2D
 
 const T := preload("res://action/action_tuning.gd")
 
+## Told about every effect, so another view (the 2.5D room) can draw its own.
+signal number_made(pos: Vector2, text: String, color: Color)
+signal burst_made(pos: Vector2, color: Color, count: int)
+
 var _numbers: Array = []            # {pos, vel, text, color, left}
 var _sparks: Array = []             # {pos, vel, color, left, total}
 var _font: Font
@@ -17,9 +21,11 @@ func _ready() -> void:
 
 func number(pos: Vector2, text: String, color: Color) -> void:
 	_numbers.append({"pos": pos + Vector2(randf_range(-10, 10), 0), "vel": Vector2(randf_range(-30, 30), -140), "text": text, "color": color, "left": T.NUMBER_TIME})
+	number_made.emit(pos, text, color)
 
 
 func burst(pos: Vector2, color: Color, count: int) -> void:
+	burst_made.emit(pos, color, count)
 	for i in count:
 		var a := randf() * TAU
 		var spd := randf_range(120, 520)

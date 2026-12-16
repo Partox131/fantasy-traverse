@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Fantasy Traverse"
-run/main_scene="res://action/test_room.tscn"
+run/main_scene="res://action3d/test_room_3d.tscn"
 config/features=PackedStringArray("4.7")
 
 [display]

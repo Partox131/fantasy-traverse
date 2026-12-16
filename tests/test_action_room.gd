@@ -451,7 +451,8 @@ func test_each_pause_menu_lists_only_its_own_controls() -> void:
 
 
 func test_the_game_starts_in_the_test_room() -> void:
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://action/test_room.tscn")
+	# on the 2.5D branch the game starts in the 3D view of this same room
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://action3d/test_room_3d.tscn")
 
 
 # --- music ------------------------------------------------------------------------
