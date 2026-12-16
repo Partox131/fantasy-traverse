@@ -74,9 +74,32 @@ func test_player_model_follows_the_player_on_the_play_line() -> void:
 func test_soldier_model_has_every_animation_the_view_plays() -> void:
 	var v := room.player_view()
 	assert_not_null(v.anim, "the model came with its animations")
-	for a: StringName in [&"idle", &"run", &"jump", &"attack_1", &"attack_2", &"attack_3", &"attack_up", &"attack_down", &"hurt", &"cast", &"dash", &"death"]:
+	for a: StringName in [&"idle", &"run", &"jump", &"fall", &"attack_1", &"attack_2", &"attack_3", &"attack_up", &"attack_down", &"hurt", &"cast", &"dash", &"death"]:
 		assert_true(v.anim.has_animation(a), str(a))
 	assert_gt(v.meshes.size(), 0)
+
+
+func test_every_swing_lands_its_blow_inside_the_hitbox_window() -> void:
+	for a: StringName in PlayerView3D.BLOW_AT:
+		var t := PlayerView3D.blow_shown_at(a)
+		assert_between(t, T.ATTACK_ACTIVE_START, T.ATTACK_ACTIVE_END, str(a))
+
+
+func test_falling_plays_the_fall_pose() -> void:
+	p.global_position = Vector2(400, 300)
+	_run(12)
+	assert_gt(p.velocity.y, 0.0)
+	assert_eq(room.player_view().current, &"fall")
+
+
+func test_dash_clip_fits_the_dash() -> void:
+	p.clear_input()
+	p.in_dash_pressed = true
+	sim.step(DT)
+	room.sync(DT)
+	var v := room.player_view()
+	assert_eq(v.current, &"dash")
+	assert_almost_eq(v.anim.speed_scale * T.DASH_TIME, v.length_of(&"dash"), 0.001, "the whole dash clip plays during the dash")
 
 
 func test_soldier_model_stands_about_as_tall_as_planned() -> void:

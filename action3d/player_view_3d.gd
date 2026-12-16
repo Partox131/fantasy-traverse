@@ -9,13 +9,18 @@ const T := preload("res://action/action_tuning.gd")
 const S := Room3D.S
 const MODEL_SCALE := 0.8            # about 1.4 m tall
 const HIDDEN := []                  # the soldier has no spare props to hide
-const LOOPING := [&"idle", &"run", &"jump"]
+const LOOPING := [&"idle", &"run", &"jump", &"fall"]
 ## The three swings of the combo, then up and down attacks.
 const SWING_ANIMS := [&"attack_1", &"attack_2", &"attack_3"]
 const UP_ANIM := &"attack_up"
 const DOWN_ANIM := &"attack_down"
-const SWING_SKIP := 0.25            # start the attack animations this far in, so the blow lines up with the hitbox
-const SWING_SHOWN := 0.45           # seconds the attack animation takes on screen
+const SWING_SHOWN := 0.45           # seconds the rest of the attack animation takes on screen
+## Where in each swing clip the blow lands (fastest right-hand movement), as a
+## fraction of the clip. Judged from soldier.glb frame by frame (fastest hand
+## movement, checked by eye); re-check if the clips change.
+const BLOW_AT := {&"attack_1": 0.33, &"attack_2": 0.38, &"attack_3": 0.42, &"attack_up": 0.5, &"attack_down": 0.5}
+## The blow should land here, in seconds into the swing: the middle of the hitbox window.
+const BLOW_TIME := (T.ATTACK_ACTIVE_START + T.ATTACK_ACTIVE_END) / 2.0
 
 var player: ActionPlayer
 var room: ActionRoom
@@ -70,7 +75,7 @@ func _pick_animation() -> void:
 			play(&"cast", length_of(&"cast") * 0.6 / T.SPELL_CAST_TIME, entered, 0.05, 0.3)
 			return
 		ActionPlayer.State.DASH:
-			play(&"dash", length_of(&"dash") / (T.DASH_TIME + 0.08), entered, 0.04)
+			play(&"dash", length_of(&"dash") / T.DASH_TIME, entered, 0.03)
 			return
 	if p.attack_left > 0.0:
 		var name: StringName = SWING_ANIMS[p.combo_index]
@@ -80,18 +85,34 @@ func _pick_animation() -> void:
 			name = DOWN_ANIM
 		var started := p.attack_left > _last_attack_left + 0.0001
 		var len := length_of(name)
-		play(name, len * (1.0 - SWING_SKIP) / SWING_SHOWN, started, 0.04, SWING_SKIP)
+		var skip := swing_skip(name)
+		play(name, len * (1.0 - skip) / SWING_SHOWN, started, 0.04, skip)
 		return
 	# let the end of a swing finish playing unless the player moves
 	if current in SWING_ANIMS or current == UP_ANIM or current == DOWN_ANIM:
 		if anim.is_playing() and p.is_on_floor() and absf(p.velocity.x) < 20.0:
 			return
 	if not p.is_on_floor():
-		play(&"jump", 1.0)
+		play(&"jump" if p.velocity.y < 0.0 else &"fall", 1.0, false, 0.1)
 	elif absf(p.velocity.x) > 20.0:
 		play(&"run", clampf(absf(p.velocity.x) / T.RUN_SPEED, 0.5, 1.2) * 1.25)
 	else:
 		play(&"idle")
+
+
+## How far into a swing clip to start, so its blow lands at BLOW_TIME. With the
+## rest of the clip squeezed into SWING_SHOWN seconds, the blow comes
+## (f - skip) / (1 - skip) * SWING_SHOWN in; solving that for skip:
+static func swing_skip(name: StringName) -> float:
+	var f: float = BLOW_AT.get(name, 0.4)
+	var k := BLOW_TIME / SWING_SHOWN
+	return clampf((f - k) / (1.0 - k), 0.0, 0.9)
+
+
+## Seconds into the swing at which the clip's blow shows on screen.
+static func blow_shown_at(name: StringName) -> float:
+	var skip := swing_skip(name)
+	return (float(BLOW_AT.get(name, 0.4)) - skip) / (1.0 - skip) * SWING_SHOWN
 
 
 ## The slash arc, ported from the 2D player's _draw: it sweeps across the hitbox
