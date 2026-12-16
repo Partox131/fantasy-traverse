@@ -72,7 +72,7 @@ const WINDUP_SIZE := Vector2(360, 28)
 const ABILITY_SIZE := Vector2(112, 90)
 
 ## Character art comes from Art; these only say who is drawn where.
-const PARTY_ART: Array[StringName] = [&"knight", &"knight"]
+const PARTY_ART: Array[StringName] = [&"soldier", &"soldier"]
 const PARTY_TINT: Array[Color] = [Color.WHITE, Color(0.6, 0.75, 1.0)]
 const PARTY_SPRITE_POS: Array[Vector2] = [Vector2(600, 215), Vector2(600, 495)]
 const ENEMY_SPRITE_POS := Vector2(985, 345)
