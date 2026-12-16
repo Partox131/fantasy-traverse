@@ -9,9 +9,11 @@ extends RefCounted
 ##   idle, death, attack_1, attack_2, attack_3
 ## Party members also: hurt, block, dodge (and jump, fall for the action room)
 ## The boss also: appear, hit, shout
+## The soldier also: run, dash (the knight placeholder has neither)
 
 const KNIGHT_DIR := "res://assets/placeholder/knight/"
 const BOSS_DIR := "res://assets/placeholder/boss/"
+const SOLDIER_DIR := "res://assets/characters/soldier/"
 
 ## Each animation is a list of strips played back to back.
 ## A strip is [file, columns, frame_count]; frames run left to right, top to bottom.
@@ -36,6 +38,30 @@ const CHARACTERS: Dictionary = {
 			# the action test room also uses these
 			&"jump": {"strips": [["jump_start.png", 3, 3], ["jump_transition.png", 3, 3]], "loop": false},
 			&"fall": {"strips": [["jump_fall.png", 3, 3]], "loop": true},
+		},
+	},
+	# The game's own player character (test version). Same frame layout, file names
+	# and frame counts as the knight, so either can stand in for the other.
+	&"soldier": {
+		"dir": SOLDIER_DIR,
+		"frame_size": Vector2i(112, 96),
+		"scale": 3.0,
+		"pixel_art": true,
+		"flip_h": false,
+		"fps": 12.0,
+		"anims": {
+			&"idle": {"strips": [["idle.png", 14, 14]], "loop": true},
+			&"attack_1": {"strips": [["attack_1.png", 8, 8]], "loop": false},
+			&"attack_2": {"strips": [["attack_2.png", 9, 9]], "loop": false},
+			&"attack_3": {"strips": [["attack_3.png", 11, 11]], "loop": false},
+			&"hurt": {"strips": [["hurt.png", 8, 8]], "loop": false},
+			&"block": {"strips": [["block.png", 6, 6]], "loop": false},
+			&"dodge": {"strips": [["dash.png", 3, 3]], "loop": false},
+			&"death": {"strips": [["death.png", 15, 15]], "loop": false},
+			&"jump": {"strips": [["jump_start.png", 3, 3], ["jump_transition.png", 3, 3]], "loop": false},
+			&"fall": {"strips": [["jump_fall.png", 3, 3]], "loop": true},
+			&"run": {"strips": [["run.png", 8, 8]], "loop": true},
+			&"dash": {"strips": [["dash.png", 3, 3]], "loop": false},
 		},
 	},
 	&"boss": {

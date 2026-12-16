@@ -14,7 +14,8 @@ enum Aim { SIDE, UP, DOWN }
 const T := preload("res://action/action_tuning.gd")
 const SIZE := Vector2(28, 62)
 const SPRITE_SCALE := 1.8
-const SPRITE_FEET := 36.0           # knight sheet: feet sit this far below the frame centre
+const SPRITE_FEET := 36.0           # feet sit this far below the frame centre (same on the knight and soldier sheets)
+const CHARACTER := &"soldier"       # which Art character the player is drawn as; &"knight" brings the placeholder back
 
 signal damaged(amount: int)
 signal died
@@ -80,7 +81,7 @@ func _ready() -> void:
 	collision_layer = 4             # the player; enemies don't block it, the room checks touches
 	collision_mask = 1              # the world
 	sprite = AnimatedSprite2D.new()
-	sprite.sprite_frames = Art.frames(&"knight")
+	sprite.sprite_frames = Art.frames(CHARACTER)
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
 	sprite.offset = Vector2(0, -SPRITE_FEET)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -407,7 +408,7 @@ func _animate(delta: float) -> void:
 	var busy := attack_left > 0.0 or state in [State.CAST, State.HURT, State.DEAD]
 	if busy:
 		if attack_left > 0.0:
-			sprite.speed_scale = Art.duration(&"knight", sprite.animation) / T.ATTACK_TIME
+			sprite.speed_scale = Art.duration(CHARACTER, sprite.animation) / T.ATTACK_TIME
 		else:
 			sprite.speed_scale = 1.0
 	elif state == State.DASH:
@@ -417,9 +418,14 @@ func _animate(delta: float) -> void:
 		_play(&"jump" if velocity.y < 0.0 else &"fall")
 		sprite.speed_scale = 1.0
 	else:
-		# the free knight pack has no run cycle: idle played fast stands in
-		_play(&"idle")
-		sprite.speed_scale = 2.2 if absf(velocity.x) > 20.0 else 1.0
+		var moving := absf(velocity.x) > 20.0
+		if moving and sprite.sprite_frames.has_animation(&"run"):
+			_play(&"run")
+			sprite.speed_scale = 1.3
+		else:
+			# a character with no run cycle (the knight placeholder): idle played fast stands in
+			_play(&"idle")
+			sprite.speed_scale = 2.2 if moving else 1.0
 	# lean into the run
 	sprite.rotation = clampf(velocity.x / T.RUN_SPEED, -1.0, 1.0) * 0.08 if is_on_floor() and not busy else 0.0
 	if attack_left <= 0.0 and state == State.NORMAL and sprite.animation in [&"attack_1", &"attack_2", &"attack_3", &"hurt"]:

@@ -72,9 +72,11 @@ red: your attack, yellow: what can be hit). Every number lives in
 
 ## Placeholder notes
 
-The knight is the free placeholder pack from the battle prototype. It has no
-run cycle, so running plays idle faster with a lean. Husks, dummies and the
-room are drawn with shapes for now.
+The player is the soldier, the game's own character in a first test version
+(`assets/characters/soldier`, see its `CREDITS.md`). To bring the knight
+placeholder back, set `CHARACTER` to `&"knight"` in `action/action_player.gd`;
+the knight has no run cycle, so with it running plays idle faster with a lean.
+Husks, dummies and the room are drawn with shapes for now.
 
 ## Questions for this build
 
