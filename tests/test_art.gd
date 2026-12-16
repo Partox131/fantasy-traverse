@@ -38,6 +38,21 @@ func test_knight_has_every_animation_the_fight_uses() -> void:
 	_assert_anims(&"knight", PARTY_ANIMS)
 
 
+func test_soldier_has_every_animation_the_knight_has_plus_run_and_dash() -> void:
+	var names: Array[StringName] = PARTY_ANIMS.duplicate()
+	names.append_array([&"jump", &"fall", &"run", &"dash"])
+	_assert_anims(&"soldier", names)
+
+
+func test_soldier_sheets_match_the_knight_layout() -> void:
+	var knight: Dictionary = Art.CHARACTERS[&"knight"]
+	var soldier: Dictionary = Art.CHARACTERS[&"soldier"]
+	assert_eq(soldier.frame_size, knight.frame_size)
+	assert_eq(soldier.fps, knight.fps)
+	for a: StringName in [&"idle", &"attack_1", &"attack_2", &"attack_3", &"hurt", &"block", &"death", &"jump", &"fall"]:
+		assert_eq(Art.frames(&"soldier").get_frame_count(a), Art.frames(&"knight").get_frame_count(a), str(a))
+
+
 func test_boss_has_every_animation_the_fight_uses() -> void:
 	_assert_anims(&"boss", BOSS_ANIMS)
 
