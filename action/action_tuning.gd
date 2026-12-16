@@ -14,7 +14,9 @@ const AIR_ACCEL := 2600.0
 const JUMP_VELOCITY := 950.0        # about 175 px high when held
 const JUMP_RELEASE_VELOCITY := 300.0  # letting go early caps the rise here
 const COYOTE_TIME := 0.10           # can still jump this long after walking off a ledge
-const JUMP_BUFFER := 0.12           # a jump pressed this early before landing still counts
+const JUMP_BUFFER := 0.12
+const AIR_JUMPS := 1                # double jump; refilled on landing and on a pogo
+const DOUBLE_JUMP_VELOCITY := 820.0 # a bit lower than the ground jump (about 130 px)           # a jump pressed this early before landing still counts
 
 # --- dash -------------------------------------------------------------------------
 const DASH_SPEED := 920.0

@@ -103,12 +103,17 @@ func test_coyote_time_allows_a_late_jump() -> void:
 	assert_lt(p.velocity.y, -T.JUMP_VELOCITY * 0.9)
 
 
-func test_no_jump_long_after_leaving_the_ground() -> void:
+func test_late_press_off_a_ledge_is_the_double_jump() -> void:
 	p.global_position = Vector2(300, 200)
 	p.coyote_left = T.COYOTE_TIME
-	_run(12)
+	_run(12)                      # past coyote time
 	_press("in_jump_pressed")
-	assert_gt(p.velocity.y, 0.0)
+	assert_eq(p.air_jumps, 0, "used the air jump, not a ground jump")
+	p.double_jump_enabled = false
+	p.air_jumps = T.AIR_JUMPS
+	_run(1)
+	_press("in_jump_pressed")
+	assert_gt(p.velocity.y, -T.DOUBLE_JUMP_VELOCITY * 0.5, "no jump at all without it")
 
 
 func test_a_jump_pressed_just_before_landing_still_happens() -> void:
@@ -120,6 +125,34 @@ func test_a_jump_pressed_just_before_landing_still_happens() -> void:
 		_run(1, func(_i: int) -> void: p.in_jump_held = true)
 		jumped = jumped or p.velocity.y < -T.JUMP_VELOCITY * 0.8
 	assert_true(jumped)
+
+
+func _jump_into_air() -> void:
+	_press("in_jump_pressed")
+	_run(10, func(_i: int) -> void: p.in_jump_held = true)
+	assert_false(p.is_on_floor())
+
+
+func test_double_jump_once_in_the_air() -> void:
+	_jump_into_air()
+	_press("in_jump_pressed")
+	assert_almost_eq(p.velocity.y, -T.DOUBLE_JUMP_VELOCITY + T.GRAVITY * DT, 60.0)
+	assert_eq(p.air_jumps, 0)
+	_run(5, func(_i: int) -> void: p.in_jump_held = true)
+	_press("in_jump_pressed")
+	assert_gt(p.velocity.y, -T.DOUBLE_JUMP_VELOCITY * 0.95, "no third jump")
+	_run(120)
+	assert_eq(p.air_jumps, T.AIR_JUMPS, "landing refills it")
+
+
+func test_double_jump_can_be_switched_off() -> void:
+	room._debug.set_toggle("Double jump", false)
+	assert_false(p.double_jump_enabled)
+	_jump_into_air()
+	var vy := p.velocity.y
+	_press("in_jump_pressed")
+	assert_gt(p.velocity.y, vy, "still falling, no extra jump")
+	room._debug.set_toggle("Double jump", true)
 
 
 func test_dash_covers_ground_fast() -> void:
@@ -214,6 +247,7 @@ func test_down_attack_on_a_target_bounces_you_up() -> void:
 		bounced = bounced or p.velocity.y < -T.POGO_VELOCITY * 0.8
 	assert_true(bounced, "pogo")
 	assert_eq(p.air_dashes, T.AIR_DASHES, "pogo refunds the air dash")
+	assert_eq(p.air_jumps, T.AIR_JUMPS, "and the double jump")
 	assert_gt(hanging.total, 0)
 
 

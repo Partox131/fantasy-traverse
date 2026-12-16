@@ -48,6 +48,8 @@ var jumping: bool = false           # rising from a jump (not a pogo), so releas
 var dash_left: float = 0.0
 var dash_cooldown_left: float = 0.0
 var air_dashes: int = T.AIR_DASHES
+var air_jumps: int = T.AIR_JUMPS
+var double_jump_enabled: bool = true
 var attack_left: float = 0.0        # >0 while a swing is playing
 var attack_time: float = 0.0        # seconds into the current swing
 var attack_cooldown_left: float = 0.0
@@ -128,6 +130,7 @@ func step(delta: float) -> void:
 	if on_floor:
 		coyote_left = T.COYOTE_TIME
 		air_dashes = T.AIR_DASHES
+		air_jumps = T.AIR_JUMPS
 		if velocity.y >= 0.0:
 			jumping = false
 	if in_jump_pressed:
@@ -203,6 +206,16 @@ func _try_jump() -> void:
 		jump_buffer_left = 0.0
 		coyote_left = 0.0
 		jumping = true
+	elif in_jump_pressed and double_jump_enabled and air_jumps > 0:
+		# double jump: only on a fresh press in the air, so a press buffered
+		# just before landing stays a normal jump
+		air_jumps -= 1
+		velocity.y = -T.DOUBLE_JUMP_VELOCITY
+		jump_buffer_left = 0.0
+		jumping = true
+		_play(&"jump", true)
+		if room:
+			room.spawn_burst(global_position, Color(0.8, 0.9, 1.0), 12)
 
 
 func _fall(delta: float) -> void:
@@ -311,6 +324,7 @@ func _check_hits() -> void:
 			velocity.y = -T.POGO_VELOCITY
 			jumping = false
 			air_dashes = T.AIR_DASHES
+			air_jumps = T.AIR_JUMPS
 			dash_cooldown_left = 0.0
 		Aim.SIDE:
 			recoil_left = T.RECOIL_TIME
