@@ -452,3 +452,27 @@ func test_each_pause_menu_lists_only_its_own_controls() -> void:
 
 func test_the_game_starts_in_the_test_room() -> void:
 	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://action/test_room.tscn")
+
+
+# --- music ------------------------------------------------------------------------
+
+func test_music_loads_a_file_beside_the_game_and_loops_from_the_start_point() -> void:
+	var m := ActionMusic.new()
+	autofree(m)
+	var dirs: Array[String] = [ProjectSettings.globalize_path("res://tests/fixtures")]
+	var s := m.load_track(dirs)
+	assert_not_null(s, "found tests/fixtures/music.mp3")
+	assert_true(s.loop)
+	# the 3 s test tone is shorter than 1:54, so the loop point clamps inside it
+	assert_almost_eq(s.loop_offset, s.get_length() - 1.0, 0.01)
+
+
+func test_no_music_file_means_silence() -> void:
+	var m := ActionMusic.new()
+	autofree(m)
+	var dirs: Array[String] = [ProjectSettings.globalize_path("res://tests")]
+	assert_null(m.load_track(dirs))
+
+
+func test_music_loops_from_1_54() -> void:
+	assert_eq(T.MUSIC_LOOP_START, 114.0)
