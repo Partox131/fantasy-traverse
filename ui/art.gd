@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Animation names every character provides:
 ##   idle, death, attack_1, attack_2, attack_3
-## Party members also: hurt, block, dodge
+## Party members also: hurt, block, dodge (and jump, fall for the action room)
 ## The boss also: appear, hit, shout
 
 const KNIGHT_DIR := "res://assets/placeholder/knight/"
@@ -33,6 +33,9 @@ const CHARACTERS: Dictionary = {
 			# no roll in the free pack: a quick hop stands in for the dodge
 			&"dodge": {"strips": [["jump_start.png", 3, 3], ["jump_transition.png", 3, 3], ["jump_fall.png", 3, 3]], "loop": false},
 			&"death": {"strips": [["death.png", 15, 15]], "loop": false},
+			# the action test room also uses these
+			&"jump": {"strips": [["jump_start.png", 3, 3], ["jump_transition.png", 3, 3]], "loop": false},
+			&"fall": {"strips": [["jump_fall.png", 3, 3]], "loop": true},
 		},
 	},
 	&"boss": {

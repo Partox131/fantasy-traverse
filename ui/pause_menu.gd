@@ -2,12 +2,18 @@ class_name PauseMenu
 extends Control
 ## Pause overlay: Resume, Controls (rebind any key or button), Restart, Quit.
 ## Runs while the tree is paused. Works with mouse, keyboard or controller.
+## Set mode (Controls.MODE_BATTLE or MODE_ACTION) before adding it to the tree:
+## it picks the buttons and which controls are listed.
 
 signal restart_requested
 signal skip_requested
 signal bindings_changed
 
 const DIM := Color(0, 0, 0, 0.7)
+const BATTLE_SCENE := "res://ui/battle_scene.tscn"
+const ACTION_SCENE := "res://action/test_room.tscn"
+
+var mode: String = Controls.MODE_BATTLE
 const LISTEN_TEXT := "press a key..."
 const LISTEN_PAD_TEXT := "press a button..."
 
@@ -69,12 +75,23 @@ func _build_main() -> void:
 	_main = _column("PAUSED")
 	_button(_main, "Resume", close)
 	_button(_main, "Controls", _show_controls)
-	_button(_main, "Restart fight", func() -> void:
-		close()
-		restart_requested.emit())
-	_button(_main, "Skip to next fight", func() -> void:
-		close()
-		skip_requested.emit())
+	if mode == Controls.MODE_ACTION:
+		_button(_main, "Reset room", func() -> void:
+			close()
+			restart_requested.emit())
+		_button(_main, "Old battle prototype", func() -> void:
+			close()
+			get_tree().change_scene_to_file(BATTLE_SCENE))
+	else:
+		_button(_main, "Restart fight", func() -> void:
+			close()
+			restart_requested.emit())
+		_button(_main, "Skip to next fight", func() -> void:
+			close()
+			skip_requested.emit())
+		_button(_main, "Action test room", func() -> void:
+			close()
+			get_tree().change_scene_to_file(ACTION_SCENE))
 	_button(_main, "Quit game", func() -> void: get_tree().quit())
 
 
@@ -100,7 +117,7 @@ func _build_controls() -> void:
 		h.add_theme_font_size_override("font_size", 15)
 		h.add_theme_color_override("font_color", Color(0.65, 0.65, 0.7))
 		grid.add_child(h)
-	for a: Dictionary in Controls.ACTIONS:
+	for a: Dictionary in Controls.actions_for(mode):
 		var name := Label.new()
 		name.text = a.label
 		name.add_theme_font_size_override("font_size", 15)
@@ -135,7 +152,7 @@ func _show_controls() -> void:
 	_main.get_parent().visible = false
 	_controls.get_parent().visible = true
 	_refresh_rows()
-	(_rows[Controls.ACTIONS[0].id][Controls.KB] as Button).grab_focus()
+	(_rows[Controls.actions_for(mode)[0].id][Controls.KB] as Button).grab_focus()
 
 
 func _refresh_rows() -> void:
