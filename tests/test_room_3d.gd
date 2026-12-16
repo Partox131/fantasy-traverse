@@ -68,7 +68,27 @@ func test_player_model_follows_the_player_on_the_play_line() -> void:
 	assert_almost_eq(v.global_position.x, want.x, 0.001)
 	assert_almost_eq(v.global_position.y, want.y, 0.001)
 	assert_eq(v.global_position.z, 0.0, "movement stays on the side-view line")
-	assert_eq(v.current, &"Running_A")
+	assert_eq(v.current, &"run")
+
+
+func test_soldier_model_has_every_animation_the_view_plays() -> void:
+	var v := room.player_view()
+	assert_not_null(v.anim, "the model came with its animations")
+	for a: StringName in [&"idle", &"run", &"jump", &"attack_1", &"attack_2", &"attack_3", &"attack_up", &"attack_down", &"hurt", &"cast", &"dash", &"death"]:
+		assert_true(v.anim.has_animation(a), str(a))
+	assert_gt(v.meshes.size(), 0)
+
+
+func test_soldier_model_stands_about_as_tall_as_planned() -> void:
+	var v := room.player_view()
+	var top := -INF
+	var bottom := INF
+	for mi in v.meshes:
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		top = maxf(top, box.end.y)
+		bottom = minf(bottom, box.position.y)
+	var height := top - bottom
+	assert_between(height, 1.2, 1.7, "about 1.4 m, like the placeholder it replaces")
 
 
 func test_model_turns_to_face_the_way_the_player_faces() -> void:
@@ -86,7 +106,7 @@ func test_jump_plays_the_air_animation() -> void:
 	room.sync(DT)
 	_run(5, func(_i: int) -> void: p.in_jump_held = true)
 	assert_false(p.is_on_floor())
-	assert_eq(room.player_view().current, &"Jump_Idle")
+	assert_eq(room.player_view().current, &"jump")
 	assert_gt(room.player_view().global_position.y, 0.3)
 
 

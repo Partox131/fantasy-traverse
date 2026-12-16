@@ -1,19 +1,19 @@
 class_name PlayerView3D
 extends CharacterView3D
-## The player in 3D: the KayKit knight (CC0) placed where the 2D player is,
+## The player in 3D: the soldier, the game's own character, placed where the 2D player is,
 ## with an animation picked from the 2D player's state, and a glowing slash arc
 ## that shows exactly where the swing's hitbox is.
 
-const MODEL := preload("res://assets/kaykit/Knight.glb")
+const MODEL := preload("res://assets/characters/soldier/soldier.glb")
 const T := preload("res://action/action_tuning.gd")
 const S := Room3D.S
-const MODEL_SCALE := 0.6            # about 1.4 m tall
-const HIDDEN := [&"1H_Sword_Offhand", &"Badge_Shield", &"Rectangle_Shield", &"Spike_Shield", &"2H_Sword"]
-const LOOPING := [&"Idle", &"Running_A", &"Jump_Idle"]
+const MODEL_SCALE := 0.8            # about 1.4 m tall
+const HIDDEN := []                  # the soldier has no spare props to hide
+const LOOPING := [&"idle", &"run", &"jump"]
 ## The three swings of the combo, then up and down attacks.
-const SWING_ANIMS := [&"1H_Melee_Attack_Slice_Diagonal", &"1H_Melee_Attack_Slice_Horizontal", &"1H_Melee_Attack_Chop"]
-const UP_ANIM := &"1H_Melee_Attack_Chop"
-const DOWN_ANIM := &"1H_Melee_Attack_Stab"
+const SWING_ANIMS := [&"attack_1", &"attack_2", &"attack_3"]
+const UP_ANIM := &"attack_up"
+const DOWN_ANIM := &"attack_down"
 const SWING_SKIP := 0.25            # start the attack animations this far in, so the blow lines up with the hitbox
 const SWING_SHOWN := 0.45           # seconds the attack animation takes on screen
 
@@ -40,7 +40,7 @@ func _ready() -> void:
 	_slash.material_override = m
 	_slash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_slash)
-	play(&"Idle")
+	play(&"idle")
 
 
 func sync(delta: float, frozen: bool) -> void:
@@ -61,16 +61,16 @@ func _pick_animation() -> void:
 	var entered := p.state != _last_state
 	match p.state:
 		ActionPlayer.State.DEAD:
-			play(&"Death_A", 1.0, entered)
+			play(&"death", 1.0, entered)
 			return
 		ActionPlayer.State.HURT:
-			play(&"Hit_A", length_of(&"Hit_A") / (T.HURT_STUN + 0.2), entered)
+			play(&"hurt", length_of(&"hurt") / (T.HURT_STUN + 0.2), entered)
 			return
 		ActionPlayer.State.CAST:
-			play(&"Spellcast_Shoot", length_of(&"Spellcast_Shoot") * 0.6 / T.SPELL_CAST_TIME, entered, 0.05, 0.3)
+			play(&"cast", length_of(&"cast") * 0.6 / T.SPELL_CAST_TIME, entered, 0.05, 0.3)
 			return
 		ActionPlayer.State.DASH:
-			play(&"Dodge_Forward", length_of(&"Dodge_Forward") / (T.DASH_TIME + 0.08), entered, 0.04)
+			play(&"dash", length_of(&"dash") / (T.DASH_TIME + 0.08), entered, 0.04)
 			return
 	if p.attack_left > 0.0:
 		var name: StringName = SWING_ANIMS[p.combo_index]
@@ -87,11 +87,11 @@ func _pick_animation() -> void:
 		if anim.is_playing() and p.is_on_floor() and absf(p.velocity.x) < 20.0:
 			return
 	if not p.is_on_floor():
-		play(&"Jump_Idle", 1.0)
+		play(&"jump", 1.0)
 	elif absf(p.velocity.x) > 20.0:
-		play(&"Running_A", clampf(absf(p.velocity.x) / T.RUN_SPEED, 0.5, 1.2) * 1.25)
+		play(&"run", clampf(absf(p.velocity.x) / T.RUN_SPEED, 0.5, 1.2) * 1.25)
 	else:
-		play(&"Idle")
+		play(&"idle")
 
 
 ## The slash arc, ported from the 2D player's _draw: it sweeps across the hitbox
