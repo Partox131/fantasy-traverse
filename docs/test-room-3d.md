@@ -24,8 +24,10 @@ at any moment, to compare them.
   lights, fog), `player_view_3d.gd`, `husk_view_3d.gd`, `dummy_view_3d.gd`,
   `spell_view_3d.gd`, `room_3d_fx.gd` (sparks and damage numbers).
 - Scale: 64 pixels of the 2D room = 1 metre.
-- Placeholder models: KayKit Knight (player) and Skeleton Minion (husk), CC0,
-  in `assets/kaykit/`.
+- The player is the soldier, the game's own character in a first test version
+  (`assets/characters/soldier/soldier.glb`, see `assets/characters/CREDITS.md`).
+- Placeholder model: KayKit Skeleton Minion (husk), CC0, in `assets/kaykit/`.
+  The KayKit Knight is still there in case we want to compare.
 
 If we commit to 3D, the next step would be moving the movement and combat
 onto real 3D physics, so levels can have depth (paths in and out of the
