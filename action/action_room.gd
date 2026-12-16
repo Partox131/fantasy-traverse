@@ -49,6 +49,7 @@ var device: String = Controls.KB
 var player: ActionPlayer
 var camera: Camera2D
 var fx: ActionFx
+var music: ActionMusic
 var _actors: Node2D                 # husks, dummies and spells live here
 var _hud: ActionHud
 var _debug: ActionDebugPanel
@@ -69,6 +70,8 @@ func _ready() -> void:
 	player.damaged.connect(_on_player_damaged)
 	fx = ActionFx.new()
 	add_child(fx)
+	music = ActionMusic.new()
+	add_child(music)
 	camera = Camera2D.new()
 	camera.limit_left = 0
 	camera.limit_right = int(SIZE.x)

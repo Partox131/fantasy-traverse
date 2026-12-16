@@ -95,3 +95,7 @@ const SHAKE_DECAY := 40.0           # pixels per second
 const FLASH_TIME := 0.10
 const NUMBER_TIME := 0.8
 const SLOW_MOTION_SCALE := 0.3     # game speed with the debug panel's slow motion on
+
+# --- music ------------------------------------------------------------------------
+const MUSIC_LOOP_START := 114.0     # seconds: play from 1:54 to the end, then loop back to 1:54
+const MUSIC_VOLUME_DB := -6.0

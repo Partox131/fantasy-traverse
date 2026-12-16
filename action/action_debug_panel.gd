@@ -14,8 +14,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	offset_left = -280
 	offset_right = -20
-	offset_top = -250
-	offset_bottom = 250
+	offset_top = -270
+	offset_bottom = 270
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.05, 0.05, 0.08, 0.88)
 	style.set_corner_radius_all(6)
@@ -36,6 +36,8 @@ func _ready() -> void:
 	_button(box, "Fill mana", func() -> void: room.player.gain_mana(ActionTuning.MANA_MAX))
 	var dj := _toggle(box, "Double jump", func(on: bool) -> void: room.player.double_jump_enabled = on)
 	dj.button_pressed = true
+	var m := _toggle(box, "Music", func(on: bool) -> void: room.music.set_enabled(on))
+	m.button_pressed = true
 	_toggle(box, "God mode", func(on: bool) -> void: room.player.god_mode = on)
 	_toggle(box, "Infinite mana", func(on: bool) -> void: room.player.infinite_mana = on)
 	_toggle(box, "Slow motion", func(on: bool) -> void: room.slow_motion = on)

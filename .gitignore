@@ -1,3 +1,7 @@
 .godot/
 tools/
 build/
+
+# music for local testing; loaded at run time, never committed
+music.mp3
+music.ogg

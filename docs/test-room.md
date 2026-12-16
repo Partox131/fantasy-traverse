@@ -55,10 +55,18 @@ From left to right:
   You blink and can't be hit again for a moment. At zero masks you respawn at the start.
 - **Feel:** hit-stop, camera shake, sparks, damage numbers and white flashes.
 
+## Music
+
+Put a track named `music.mp3` (or `music.ogg`) in the same folder as
+`FantasyTraverse.exe` and it plays in the room: it starts at 1:54, runs to the
+end and loops back to 1:54 (`MUSIC_LOOP_START` in `action/action_tuning.gd`).
+The track is never added to the repository, so any music can be tried without
+publishing it. No file, no music. The debug panel can switch it off.
+
 ## Debug panel (Tab / View)
 
 Spawn a husk or a dummy in front of you, kill all enemies, reset the room, fill
-mana, and toggle double jump, god mode, infinite mana, slow motion and hitboxes (green: you,
+mana, and toggle double jump, music, god mode, infinite mana, slow motion and hitboxes (green: you,
 red: your attack, yellow: what can be hit). Every number lives in
 `action/action_tuning.gd`.
 
