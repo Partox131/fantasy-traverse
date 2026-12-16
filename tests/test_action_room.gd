@@ -432,6 +432,10 @@ func test_action_controls_exist_with_defaults() -> void:
 	var space := InputEventKey.new()
 	space.physical_keycode = KEY_SPACE
 	assert_true(InputMap.event_is_action(space, &"act_jump"))
+	for pair: Array in [[KEY_LEFT, &"act_left"], [KEY_RIGHT, &"act_right"], [KEY_UP, &"act_up"], [KEY_DOWN, &"act_down"]]:
+		var k := InputEventKey.new()
+		k.physical_keycode = pair[0]
+		assert_true(InputMap.event_is_action(k, pair[1]), "arrow keys move and aim: %s" % pair[1])
 
 
 func test_each_pause_menu_lists_only_its_own_controls() -> void:

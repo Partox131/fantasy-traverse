@@ -18,10 +18,10 @@ Keyboard or controller (Xbox layout shown). Rebind anything under **Pause > Cont
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
-| Move | A / D | Left stick |
+| Move | Left / Right arrows | Left stick |
 | Jump (hold for higher; press again in the air to double jump) | Space | A |
 | Attack | J | X |
-| Up attack / down attack (in the air) | hold W / S + attack | stick up / down + X |
+| Up attack / down attack (in the air) | hold Up / Down arrow + attack | stick up / down + X |
 | Dash | K | RT |
 | Spell (needs mana) | L | B |
 | Debug panel | Tab | View |
